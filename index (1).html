@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora</title>
+<style>
+:root {
+  --page: #d3dadc; --body: #2b3438; --lcd: #c5d1a0; --lcd-ink: #1e2a12;
+  --key: #eceae4; --key-ink: #1f2528; --aux: #9aa7ab; --fn: #6d8189;
+  --op: #4f8a99; --equals: #e3a62f; --error: #8a1f2d; --panel: #fff; --panel-ink: #1f2528;
+}
+:root[data-theme="dark"] {
+  --page: #11171a; --body: #1d262a; --lcd: #a9bb85; --key: #3a464b; --key-ink: #eef1f0;
+  --aux: #56666c; --fn: #435258; --op: #3a7585; --panel: #1d262a; --panel-ink: #eef1f0;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px;
+  background: var(--page); color: var(--panel-ink);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+.wrap { width: min(100%, 360px); }
+.calc { padding: 18px; border-radius: 20px; background: var(--body); box-shadow: 0 18px 40px rgba(20,30,34,.35); }
+.top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; color: #cfd8da; font-size: .9rem; }
+.top button { border: 1px solid #5d6e74; border-radius: 8px; padding: 6px 10px; background: transparent; color: inherit; font: inherit; font-size: .8rem; cursor: pointer; }
+.screen {
+  min-height: 108px; margin-bottom: 16px; padding: 12px 14px; display: flex; flex-direction: column;
+  justify-content: space-between; border-radius: 8px; background: var(--lcd); color: var(--lcd-ink);
+  box-shadow: inset 0 3px 8px rgba(0,0,0,.3);
+}
+.history { min-height: 1.2em; font-size: .85rem; text-align: right; opacity: .6; }
+.value { display: block; font-size: 2.4rem; line-height: 1.1; text-align: right; overflow-wrap: anywhere; }
+.value.long { font-size: 1.7rem; }
+.value.error { font-size: 1rem; color: var(--error); }
+.keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.key {
+  height: 52px; border: 0; border-radius: 10px; background: var(--key); color: var(--key-ink);
+  font: inherit; font-size: 1.2rem; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.35);
+}
+.key.aux { background: var(--aux); color: #fff; }
+.key.fn { background: var(--fn); color: #fff; font-size: 1rem; }
+.key.op { background: var(--op); color: #fff; }
+.key.equals { background: var(--equals); color: #1f2528; }
+.key:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+.key:focus-visible, .top button:focus-visible, summary:focus-visible { outline: 3px solid #e3a62f; outline-offset: 2px; }
+details { margin-top: 14px; padding: 10px 14px; border-radius: 12px; background: var(--panel); font-size: .9rem; }
+summary { cursor: pointer; }
+#log { list-style: none; margin: 10px 0 0; padding: 0; max-height: 160px; overflow-y: auto; }
+#log button { width: 100%; padding: 6px 0; border: 0; border-bottom: 1px solid rgba(128,128,128,.25); background: none; color: inherit; font: inherit; text-align: right; cursor: pointer; }
+#log .empty { opacity: .6; }
+#clear-log { margin-top: 8px; border: 0; background: none; color: var(--op); font: inherit; cursor: pointer; padding: 4px 0; }
+@media (prefers-reduced-motion: reduce) { .key:active { transform: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <main class="calc" aria-label="Calculadora">
+    <div class="top">
+      <span>Calculadora</span>
+      <button type="button" id="theme">Modo escuro</button>
+    </div>
+    <section class="screen">
+      <div class="history" id="history"></div>
+      <output class="value" id="value" aria-live="polite">0</output>
+    </section>
+    <section class="keys" id="keys">
+      <button class="key fn" data-fn="sqrt" aria-label="Raiz quadrada">√</button>
+      <button class="key fn" data-fn="square" aria-label="Ao quadrado">x²</button>
+      <button class="key fn" data-fn="inverse" aria-label="Inverso">1/x</button>
+      <button class="key fn" data-fn="pi">π</button>
+
+      <button class="key aux" data-action="clear">C</button>
+      <button class="key aux" data-action="back" aria-label="Apagar">⌫</button>
+      <button class="key aux" data-action="percent">%</button>
+      <button class="key op" data-op="÷" aria-label="Dividir">÷</button>
+
+      <button class="key" data-digit="7">7</button>
+      <button class="key" data-digit="8">8</button>
+      <button class="key" data-digit="9">9</button>
+      <button class="key op" data-op="×" aria-label="Multiplicar">×</button>
+
+      <button class="key" data-digit="4">4</button>
+      <button class="key" data-digit="5">5</button>
+      <button class="key" data-digit="6">6</button>
+      <button class="key op" data-op="−" aria-label="Subtrair">−</button>
+
+      <button class="key" data-digit="1">1</button>
+      <button class="key" data-digit="2">2</button>
+      <button class="key" data-digit="3">3</button>
+      <button class="key op" data-op="+" aria-label="Somar">+</button>
+
+      <button class="key aux" data-action="sign" aria-label="Inverter sinal">±</button>
+      <button class="key" data-digit="0">0</button>
+      <button class="key" data-action="dot" aria-label="Vírgula">,</button>
+      <button class="key equals" data-action="equals" aria-label="Resultado">=</button>
+    </section>
+  </main>
+  <details>
+    <summary>Histórico</summary>
+    <ul id="log"></ul>
+    <button type="button" id="clear-log">Limpar histórico</button>
+  </details>
+</div>
+
+<script>
+// Calculadora: tudo neste arquivo, sem eval() e sem bibliotecas.
+const $ = (id) => document.getElementById(id);
+const valueEl = $('value'), historyEl = $('history'), logEl = $('log'), themeBtn = $('theme');
+const MAX_DIGITS = 12;
+
+const state = { current: '0', previous: null, op: null, overwrite: true, history: '', error: '' };
+const log = [];
+
+function format(n) {
+  let s = String(parseFloat(n.toPrecision(MAX_DIGITS)));
+  if (s.replace(/[-.]/g, '').length > MAX_DIGITS) s = n.toExponential(5);
+  return s;
+}
+
+function compute(a, b, op) {
+  if (op === '+') return a + b;
+  if (op === '−') return a - b;
+  if (op === '×') return a * b;
+  if (op === '÷') return b === 0 ? null : a / b;
+}
+
+function render() {
+  const text = state.error || state.current.replace('.', ',');
+  valueEl.textContent = text;
+  valueEl.classList.toggle('error', Boolean(state.error));
+  valueEl.classList.toggle('long', !state.error && text.length > 9);
+  historyEl.textContent = state.history.replace(/\./g, ',');
+}
+
+function renderLog() {
+  logEl.textContent = '';
+  if (!log.length) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = 'Nenhum cálculo ainda.';
+    logEl.appendChild(li);
+    return;
+  }
+  log.slice().reverse().forEach((item) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = `${item.expr} = ${item.result}`.replace(/\./g, ',');
+    b.addEventListener('click', () => {
+      state.current = item.result; state.overwrite = true; state.error = '';
+      render();
+    });
+    li.appendChild(b);
+    logEl.appendChild(li);
+  });
+}
+
+function addLog(expr, result) {
+  log.push({ expr, result });
+  if (log.length > 15) log.shift();
+  renderLog();
+}
+
+function clearAll() {
+  Object.assign(state, { current: '0', previous: null, op: null, overwrite: true, history: '', error: '' });
+}
+
+function showError(message) { clearAll(); state.error = message; }
+
+function inputDigit(d) {
+  if (state.error) clearAll();
+  if (state.overwrite) { state.current = d; state.overwrite = false; }
+  else if (state.current === '0') state.current = d;
+  else if (state.current.replace(/[-.]/g, '').length < MAX_DIGITS) state.current += d;
+}
+
+function inputDot() {
+  if (state.error) clearAll();
+  if (state.overwrite) { state.current = '0.'; state.overwrite = false; }
+  else if (!state.current.includes('.')) state.current += '.';
+}
+
+function chooseOp(op) {
+  if (state.error) return;
+  if (state.op && !state.overwrite) {
+    const result = compute(state.previous, parseFloat(state.current), state.op);
+    if (result === null) return showError('Não dá para dividir por zero');
+    state.previous = result;
+    state.current = format(result);
+  } else if (!state.op) {
+    state.previous = parseFloat(state.current);
+  }
+  state.op = op;
+  state.overwrite = true;
+  state.history = `${format(state.previous)} ${op}`;
+}
+
+function equals() {
+  if (state.error || !state.op) return;
+  const b = parseFloat(state.current);
+  const result = compute(state.previous, b, state.op);
+  if (result === null) return showError('Não dá para dividir por zero');
+  const expr = `${format(state.previous)} ${state.op} ${format(b)}`;
+  state.history = `${expr} =`;
+  state.current = format(result);
+  addLog(expr, state.current);
+  state.previous = null; state.op = null; state.overwrite = true;
+}
+
+function backspace() {
+  if (state.error) return clearAll();
+  if (state.overwrite) return;
+  const c = state.current;
+  state.current = (c.length === 1 || (c.length === 2 && c[0] === '-')) ? '0' : c.slice(0, -1);
+}
+
+function toggleSign() {
+  if (state.error || state.current === '0') return;
+  state.current = state.current.startsWith('-') ? state.current.slice(1) : '-' + state.current;
+}
+
+function percent() {
+  if (state.error) return;
+  state.current = format(parseFloat(state.current) / 100);
+  state.overwrite = true;
+}
+
+function applyFn(name) {
+  if (state.error) clearAll();
+  if (name === 'pi') { state.current = format(Math.PI); state.overwrite = true; return; }
+  const x = parseFloat(state.current);
+  let result, expr;
+  if (name === 'sqrt') {
+    if (x < 0) return showError('Entrada inválida');
+    result = Math.sqrt(x); expr = `√(${format(x)})`;
+  } else if (name === 'square') {
+    result = x * x; expr = `(${format(x)})²`;
+  } else if (name === 'inverse') {
+    if (x === 0) return showError('Não dá para dividir por zero');
+    result = 1 / x; expr = `1/(${format(x)})`;
+  }
+  state.current = format(result);
+  state.overwrite = true;
+  addLog(expr, state.current);
+}
+
+const actions = { clear: clearAll, back: backspace, percent, sign: toggleSign, dot: inputDot, equals };
+
+$('keys').addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  if (btn.dataset.digit) inputDigit(btn.dataset.digit);
+  else if (btn.dataset.op) chooseOp(btn.dataset.op);
+  else if (btn.dataset.fn) applyFn(btn.dataset.fn);
+  else if (btn.dataset.action) actions[btn.dataset.action]();
+  render();
+});
+
+const keyOps = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+document.addEventListener('keydown', (e) => {
+  const k = e.key;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (k === 'Enter' && e.target.tagName === 'BUTTON') return;
+  if (/^\d$/.test(k)) inputDigit(k);
+  else if (k === '.' || k === ',') inputDot();
+  else if (keyOps[k]) { e.preventDefault(); chooseOp(keyOps[k]); }
+  else if (k === 'Enter' || k === '=') { e.preventDefault(); equals(); }
+  else if (k === 'Backspace') backspace();
+  else if (k === 'Escape') clearAll();
+  else if (k === '%') percent();
+  else return;
+  render();
+});
+
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  themeBtn.textContent = t === 'dark' ? 'Modo claro' : 'Modo escuro';
+}
+themeBtn.addEventListener('click', () => {
+  setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+});
+$('clear-log').addEventListener('click', () => { log.length = 0; renderLog(); });
+
+setTheme(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+renderLog();
+render();
+</script>
+</body>
+</html>
